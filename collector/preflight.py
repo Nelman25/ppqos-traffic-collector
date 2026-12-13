@@ -30,6 +30,7 @@ logger: Final[logging.Logger] = logging.getLogger(__name__)
 
 TROUBLESHOOTING_GUIDE_REF: Final[str] = "docs/guides/troubleshooting-nic-offloading.md"
 COLLECTOR_PID_FILENAME: Final[str] = "collector.pid"
+LINUX_SBIN_DIRS: Final[tuple[Path, ...]] = (Path("/usr/sbin"), Path("/sbin"))
 
 LINUX_VPN_PREFIXES: Final[tuple[str, ...]] = (
     "tun",
@@ -98,6 +99,18 @@ def verify_linux_sudo(*, platform_name: str | None = None) -> None:
         )
 
 
+def _find_linux_tool(name: str) -> str | None:
+    """Locate a Linux CLI tool via PATH or standard /usr/sbin and /sbin directories."""
+    found: str | None = shutil.which(name)
+    if found is not None:
+        return found
+    for sbin_dir in LINUX_SBIN_DIRS:
+        candidate: Path = sbin_dir / name
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
 def locate_chrome_binary(
     configured: str | None = None,
     *,
@@ -114,10 +127,14 @@ def locate_chrome_binary(
 
     plat: str = (platform_name or sys.platform).lower()
     if plat.startswith("win"):
-        for win_path in (
+        win_candidates: list[Path] = [
             Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
             Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
-        ):
+        ]
+        local_app_data: str = os.environ.get("LOCALAPPDATA", "").strip()
+        if local_app_data:
+            win_candidates.append(Path(local_app_data) / "Google" / "Chrome" / "Application" / "chrome.exe")
+        for win_path in win_candidates:
             if win_path.is_file():
                 return win_path
         found_win: str | None = shutil.which("chrome") or shutil.which("chrome.exe")
@@ -171,7 +188,7 @@ def verify_required_tools(
             )
         return
 
-    missing: list[str] = [tool for tool in ("tcpdump", "ethtool") if shutil.which(tool) is None]
+    missing: list[str] = [tool for tool in ("tcpdump", "ethtool") if _find_linux_tool(tool) is None]
     if missing:
         raise PreflightError(
             f"Missing required Linux tool(s) in PATH: {', '.join(missing)}. Re-run ./setup.sh."
@@ -387,8 +404,9 @@ def inspect_nic_offloads(iface: str) -> OffloadState:
         )
         return parse_windows_offloads_json(iface, proc.stdout)
 
+    ethtool_bin: str = _find_linux_tool("ethtool") or "ethtool"
     proc = subprocess.run(
-        ["ethtool", "-k", iface],
+        [ethtool_bin, "-k", iface],
         capture_output=True,
         text=True,
         encoding="utf-8",

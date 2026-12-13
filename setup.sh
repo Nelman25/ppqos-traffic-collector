@@ -3,6 +3,7 @@
 # Invoke as your normal desktop user (NEVER sudo ./setup.sh).
 
 set -euo pipefail
+export PATH="${PATH}:/usr/sbin:/sbin"
 
 if [[ "${EUID}" -eq 0 ]]; then
   echo "[ERROR] Refusing to run setup.sh as root (EUID == 0)." >&2

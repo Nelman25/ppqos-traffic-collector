@@ -27,7 +27,8 @@ function Resolve-InteractiveUserHome {
         if ($explorer) {
             $owner = Invoke-CimMethod -InputObject $explorer -MethodName GetOwner -ErrorAction SilentlyContinue
             if ($owner -and $owner.User) {
-                $candidate = Join-Path "C:\Users" $owner.User
+                $usersRoot = if ($env:USERPROFILE) { Split-Path -Parent $env:USERPROFILE } else { "C:\Users" }
+                $candidate = Join-Path $usersRoot $owner.User
                 if (Test-Path $candidate) { return $candidate }
             }
         }
@@ -72,24 +73,38 @@ function Find-WiresharkBinary([string]$ExeName) {
     return $null
 }
 
-function Find-FirefoxBinary {
-    foreach ($p in @(
+function Find-FirefoxBinary([string]$InteractiveHome = "") {
+    $candidates = @(
         "C:\Program Files\Mozilla Firefox\firefox.exe",
         "C:\Program Files (x86)\Mozilla Firefox\firefox.exe"
-    )) {
-        if (Test-Path $p) { return $p }
+    )
+    if ($InteractiveHome) {
+        $candidates += (Join-Path $InteractiveHome "AppData\Local\Mozilla Firefox\firefox.exe")
+    }
+    if ($env:LOCALAPPDATA) {
+        $candidates += (Join-Path $env:LOCALAPPDATA "Mozilla Firefox\firefox.exe")
+    }
+    foreach ($p in $candidates) {
+        if ($p -and (Test-Path $p)) { return $p }
     }
     $cmd = Get-Command firefox.exe -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
     return $null
 }
 
-function Find-ChromeBinary {
-    foreach ($p in @(
+function Find-ChromeBinary([string]$InteractiveHome = "") {
+    $candidates = @(
         "C:\Program Files\Google\Chrome\Application\chrome.exe",
         "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"
-    )) {
-        if (Test-Path $p) { return $p }
+    )
+    if ($InteractiveHome) {
+        $candidates += (Join-Path $InteractiveHome "AppData\Local\Google\Chrome\Application\chrome.exe")
+    }
+    if ($env:LOCALAPPDATA) {
+        $candidates += (Join-Path $env:LOCALAPPDATA "Google\Chrome\Application\chrome.exe")
+    }
+    foreach ($p in $candidates) {
+        if ($p -and (Test-Path $p)) { return $p }
     }
     $cmd = Get-Command chrome.exe -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
@@ -123,9 +138,9 @@ $TsharkPath = Find-WiresharkBinary "tshark.exe"
 $DumpcapPath = Find-WiresharkBinary "dumpcap.exe"
 $PreWireshark = ($null -ne $TsharkPath) -and ($null -ne $DumpcapPath)
 $PreNpcap = $null -ne (Get-Service -Name "npcap" -ErrorAction SilentlyContinue)
-$FirefoxPath = Find-FirefoxBinary
+$FirefoxPath = Find-FirefoxBinary $UserHome
 $PreFirefox = $null -ne $FirefoxPath
-$ChromePath = Find-ChromeBinary
+$ChromePath = Find-ChromeBinary $UserHome
 $PreChrome = $null -ne $ChromePath
 $PythonPath = Find-RealPython
 $PrePython = $null -ne $PythonPath
@@ -176,7 +191,7 @@ if (-not $PreFirefox) {
     if ($LASTEXITCODE -ne 0) { Write-Error "winget install Firefox failed (exit $LASTEXITCODE)."; exit 1 }
     $InstFirefox = $true
     Refresh-SessionPath
-    $FirefoxPath = Find-FirefoxBinary
+    $FirefoxPath = Find-FirefoxBinary $UserHome
 }
 
 if (-not $PreChrome) {
@@ -185,7 +200,7 @@ if (-not $PreChrome) {
     if ($LASTEXITCODE -ne 0) { Write-Error "winget install Google Chrome failed (exit $LASTEXITCODE)."; exit 1 }
     $InstChrome = $true
     Refresh-SessionPath
-    $ChromePath = Find-ChromeBinary
+    $ChromePath = Find-ChromeBinary $UserHome
 }
 
 if (-not $PrePython) {

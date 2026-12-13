@@ -32,7 +32,15 @@ from collector.schemas import (
 
 logger: Final[logging.Logger] = logging.getLogger(__name__)
 
-DEFAULT_EXPORTS_ROOT: Final[Path] = Path("exports")
+def _resolve_default_exports_root() -> Path:
+    """Anchor default exports/ to the cloned repository root for editable installs."""
+    repo_root: Path = Path(__file__).resolve().parent.parent
+    if (repo_root / "pyproject.toml").is_file():
+        return repo_root / "exports"
+    return Path("exports")
+
+
+DEFAULT_EXPORTS_ROOT: Final[Path] = _resolve_default_exports_root()
 DIRECTION_TRACKED_APPS: Final[frozenset[AppPreset]] = frozenset(
     {AppPreset.GOOGLE_DRIVE, AppPreset.MS_TEAMS_FILES}
 )

@@ -3,6 +3,7 @@
 # NEVER uninstalls preexisting user software (strictly honors install_manifest.json).
 
 set -euo pipefail
+export PATH="${PATH}:/usr/sbin:/sbin"
 
 if [[ "${EUID}" -eq 0 ]]; then
   echo "[ERROR] Refusing to run cleanup.sh as root (EUID == 0)." >&2

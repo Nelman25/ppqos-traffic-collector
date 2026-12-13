@@ -27,7 +27,8 @@ function Resolve-InteractiveUserHome {
         if ($explorer) {
             $owner = Invoke-CimMethod -InputObject $explorer -MethodName GetOwner -ErrorAction SilentlyContinue
             if ($owner -and $owner.User) {
-                $candidate = Join-Path "C:\Users" $owner.User
+                $usersRoot = if ($env:USERPROFILE) { Split-Path -Parent $env:USERPROFILE } else { "C:\Users" }
+                $candidate = Join-Path $usersRoot $owner.User
                 if (Test-Path $candidate) { return $candidate }
             }
         }
