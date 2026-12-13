@@ -1,0 +1,45 @@
+# Raw packet captures & TLS decryption keys (NEVER commit)
+*.pcap
+*.pcapng
+*.cap
+sslkeys.log
+*sslkey*
+
+# Raw browser WebRTC diagnostic dumps (contain IP addresses)
+*webrtc*.html
+*webrtc*.htm
+*webrtc*.txt
+*webrtc*.json
+
+# Local state files containing local OS home paths (NEVER commit)
+install_manifest.json
+idle_baseline.json
+
+# Local collector runtime, staging, and exported upload files
+.ppqos_collector/
+staging/
+exports/
+downloads_tmp/
+*.parquet
+*.zip
+
+# Python virtual environments and caches
+.venv/
+venv/
+*.egg-info/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Internal agent rules, specs, blueprints, and local notebooks
+AGENTS.md
+docs/specs/
+docs/implementation/
+notebooks/

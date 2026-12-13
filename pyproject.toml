@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ppqos-traffic-collector"
+version = "0.1.0"
+description = "Research-first, zero-PII 2026 QoS traffic collector for Linux and Windows (Firefox + Chrome-for-Messenger prototype)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pandas>=2.1,<3.0",
+    "pyarrow>=14.0",
+    "rich>=13.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "scapy>=2.5",
+    "pandas-stubs>=2.1",
+]
+
+[project.scripts]
+ppqos-collect = "collector.cli:main"
+ppqos-status = "collector.status:main"
+
+[tool.setuptools.packages.find]
+include = ["collector*"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "W"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_return_any = true
+disallow_untyped_defs = true
+disallow_any_generics = true
+
+[[tool.mypy.overrides]]
+module = ["pyarrow", "pyarrow.*", "scapy", "scapy.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
