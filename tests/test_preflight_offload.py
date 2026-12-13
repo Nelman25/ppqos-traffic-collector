@@ -38,6 +38,7 @@ from collector.preflight import (
     _build_windows_disable_ps,
     _build_windows_elevated_ps_cmd,
     _build_windows_restore_ps,
+    _find_linux_tool,
     _ps_single_quote,
     _terminate_orphan_pid,
     acquire_collector_lock,
@@ -46,6 +47,7 @@ from collector.preflight import (
     disable_and_verify_offloads,
     is_collector_running,
     load_or_require_idle_baseline,
+    locate_chrome_binary,
     match_vpn_adapter_names,
     offload_state_enabled_flags,
     parse_ethtool_offloads,
@@ -65,6 +67,7 @@ from collector.presets import (
     wait_for_download_completion,
 )
 from collector.schemas import ActiveInterface, AppPreset, OffloadState
+from collector.status import DEFAULT_EXPORTS_ROOT
 
 
 def test_linux_root_euid_0_is_hard_blocked(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -204,7 +207,7 @@ def test_tshark_version_browser_user_js_capture_cmds_and_presets(tmp_path: Path)
 
     iface_linux = ActiveInterface(name="wlan0", local_ips=frozenset({"192.168.1.50"}))
     linux_cmd = build_capture_cmd(
-        iface_linux, tmp_path / "traffic.pcap", platform_name="linux", linux_user="nelman"
+        iface_linux, tmp_path / "traffic.pcap", platform_name="linux", linux_user="alex"
     )
     assert linux_cmd[:6] == ["sudo", "-n", "tcpdump", "-i", "wlan0", "-Z"]
     assert linux_cmd[-1] == UNIVERSAL_BPF
@@ -320,6 +323,7 @@ def test_verify_linux_sudo_and_required_tools(
     monkeypatch.setattr("collector.preflight.shutil.which", lambda name: f"/usr/bin/{name}")
     verify_required_tools(fake_ff, platform_name="linux")
 
+    monkeypatch.setattr("collector.preflight.LINUX_SBIN_DIRS", ())
     monkeypatch.setattr(
         "collector.preflight.shutil.which",
         lambda name: None if name == "tcpdump" else f"/usr/bin/{name}",
@@ -593,3 +597,30 @@ def test_browser_pid_isolation_and_download_completion_watcher(
         dl_dir, before_files={"old.zip"}, min_bytes=1024, timeout_s=0.5, poll_s=0.01
     )
     assert done == dl_dir / "active.zip"
+
+
+def test_cross_machine_portability_exports_root_sbin_and_windows_localappdata_chrome(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 1. DEFAULT_EXPORTS_ROOT stays anchored to cloned repo root even if CWD is elsewhere
+    assert DEFAULT_EXPORTS_ROOT.is_absolute()
+    assert DEFAULT_EXPORTS_ROOT.name == "exports"
+    assert (DEFAULT_EXPORTS_ROOT.parent / "pyproject.toml").is_file()
+
+    # 2. _find_linux_tool falls back to /usr/sbin when PATH omits sbin (Debian)
+    fake_sbin = tmp_path / "usr_sbin"
+    fake_sbin.mkdir()
+    fake_ethtool = fake_sbin / "ethtool"
+    fake_ethtool.write_text("#!/bin/sh\n", encoding="utf-8")
+    monkeypatch.setattr("collector.preflight.shutil.which", lambda _name: None)
+    monkeypatch.setattr("collector.preflight.LINUX_SBIN_DIRS", (fake_sbin,))
+    assert _find_linux_tool("ethtool") == str(fake_ethtool)
+
+    # 3. locate_chrome_binary discovers per-user %LOCALAPPDATA% Chrome on Windows
+    fake_local = tmp_path / "LocalAppData"
+    per_user_chrome = fake_local / "Google" / "Chrome" / "Application" / "chrome.exe"
+    per_user_chrome.parent.mkdir(parents=True)
+    per_user_chrome.write_bytes(b"MZ")
+    monkeypatch.setenv("LOCALAPPDATA", str(fake_local))
+    assert locate_chrome_binary(None, platform_name="win32") == per_user_chrome

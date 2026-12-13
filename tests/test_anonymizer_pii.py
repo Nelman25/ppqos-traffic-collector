@@ -227,7 +227,7 @@ def test_pii_scanner_rejects_ips_secrets_paths_emails_macs_urls_and_allows_times
         "CLIENT_TRAFFIC_SECRET_0 deadbeef",
         "EXPORTER_SECRET 1234",
         r"C:\Users\alex\Downloads",
-        "/home/nelman/traffic.pcap",
+        "/home/alex/traffic.pcap",
         "aa:bb:cc:dd:ee:ff",
         "user@example.com",
         "https://googlevideo.com/videoplayback?id=1",
